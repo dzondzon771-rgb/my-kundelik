@@ -4,7 +4,7 @@
  * Firebase web configuration is public; user privacy is enforced by Firestore Rules.
  */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js';
-import { mountHeadDashboard } from './head-dashboard.js?v=9.5';
+import { mountHeadDashboard } from './head-dashboard.js?v=10';
 import { mountAiAssistant } from './ai-assistant.js?v=9.5';
 import {
   getAuth, setPersistence, inMemoryPersistence, signInWithEmailAndPassword,

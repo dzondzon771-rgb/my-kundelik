@@ -2,6 +2,9 @@
 import json
 import re
 from browser import document as doc, window, timer, aio
+import dashboard
+import workbooks
+from journal import transition
 from diary import new_group, migrate_sample, report, summarize, aggregate
 
 sdk = window.sdk
@@ -249,6 +252,18 @@ async def initialize():
         error.textContent = 'Firebase қосылу қатесі: ' + str(exc)
 
 
+def dashboard_rows(raw):
+    items = json.loads(raw)
+    return json.dumps([dashboard.metrics(items), dashboard.group_rows(items)], ensure_ascii=False, check_circular=False)
+
+
+window.pyRows = dashboard_rows
+window.pyFilter = lambda raw, start, end, query: json.dumps(dashboard.filtered(json.loads(raw), start, end, query), ensure_ascii=False, check_circular=False)
+window.pyDetails = lambda raw: dashboard.details(json.loads(raw))
+window.pyHistory = lambda raw, kind, selected: dashboard.history(json.loads(raw), kind, selected)
+window.pyGroup = lambda raw, start, end: json.dumps(workbooks.group(json.loads(raw), start, end), ensure_ascii=False, check_circular=False)
+window.pyDaily = lambda raw, date, lang: json.dumps(workbooks.daily(json.loads(raw), date, lang), ensure_ascii=False, check_circular=False)
+window.pyJournal = lambda raw: json.dumps(transition(*json.loads(raw)), ensure_ascii=False, check_circular=False)
 window.pyStatus = status
 window.pyQueue = queue
 window.pyRemote = remote
@@ -264,4 +279,5 @@ doc['cloud-copy-uid'].bind('click', lambda e: aio.run(copy_uid()))
 for button in ('cloud-logout', 'cloud-setup-logout'):
     doc[button].bind('click', lambda e: aio.run(logout()))
 aio.run(initialize())
+
 

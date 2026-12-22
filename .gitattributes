@@ -1,0 +1,8 @@
+# build.py embeds the browser assets in the published page.
+index.html linguist-generated=true
+# Precompiled React/Tailwind distribution inherited from the original release.
+assets/react-ui.js linguist-generated=true
+assets/theme.css linguist-generated=true
+# Third-party Brython interpreter and standard library.
+brython.js linguist-vendored=true
+brython_stdlib.js linguist-vendored=true

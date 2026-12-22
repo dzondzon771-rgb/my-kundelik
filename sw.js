@@ -1,8 +1,8 @@
 /* Smart Starosta PWA v9 — network-first app shell so old account prompts stay gone.
  * Old cache versions are removed without clearing the user's localStorage data.
  */
-const CACHE = 'smart-starosta-python-1';
-const SHELL = ['./index.html', './firebase.js','./client.py','./diary.py','./brython.js','./brython_stdlib.js', './head-dashboard.js', './report-excel.js', './head-dashboard.css', './ai-assistant.js', './ai-assistant.css', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'smart-starosta-python-10';
+const SHELL = ['./index.html', './firebase.js','./client.py','./diary.py','./journal.py','./workbooks.py','./dashboard.py','./brython.js','./brython_stdlib.js', './head-dashboard.js', './report-excel.js', './head-dashboard.css', './ai-assistant.js', './ai-assistant.css', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });

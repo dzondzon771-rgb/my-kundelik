@@ -8,7 +8,7 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = set("""index.html manifest.json icon-192.png icon-512.png sw.js
-brython.js brython_stdlib.js client.py diary.py firebase.js
+brython.js brython_stdlib.js client.py diary.py journal.py workbooks.py dashboard.py firebase.js
 head-dashboard.css head-dashboard.js ai-assistant.css ai-assistant.js report-excel.js""".split())
 
 

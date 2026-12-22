@@ -8,16 +8,6 @@ const xml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 const col = n => { let s=''; for(let x=n+1;x;x=Math.floor((x-1)/26))s=String.fromCharCode(65+(x-1)%26)+s; return s; };
-const fmtDate = val => /^\d{4}-\d{2}-\d{2}$/.test(String(val)) ? `${val.slice(8)}.${val.slice(5,7)}.${val.slice(0,4)}` : String(val ?? '');
-const attendance = value => value==='present'||value==='late' ? 'КЕЛДІ' : value==='absent'||value==='excused' ? 'КЕЛМЕДІ' : 'БЕЛГІ ЖОҚ';
-const note = value => ({present:'Уақытында келді',late:'Кешікті',absent:'Себепсіз келмеді',excused:'Себепті келмеді'})[value] || 'Белгі қойылмаған';
-const marked = stat => (Number(stat?.present)||0)+(Number(stat?.late)||0)+(Number(stat?.absent)||0)+(Number(stat?.excused)||0);
-const came = stat => (Number(stat?.present)||0)+(Number(stat?.late)||0);
-const didNotCome = stat => (Number(stat?.absent)||0)+(Number(stat?.excused)||0);
-const rate = stat => marked(stat)>0 ? came(stat)/marked(stat) : null;
-const c = (value, style, formula) => ({value,style,formula});
-const percentage = (ratio,formula) => ratio === null ? c('—','plain') : c(ratio, 'percent', formula);
-
 const styleId = {plain:0, header:1, alternate:2, number:3, percent:4, came:5, absent:6, unknown:7, key:8, strong:9};
 const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -93,71 +83,7 @@ function workbook(defs){const pkg=[
 ];defs.forEach((def,i)=>pkg.push([`xl/worksheets/sheet${i+1}.xml`,writeSheet(def)]));return storeZip(pkg);}
 
 export function createGroupWorkbook(item,start,end){
-  const s=item.summary,diary=item.data||{};
-  const days=Array.isArray(s.dates)?s.dates:[];
-  const students=Array.isArray(s.studentsStats)?s.studentsStats:[];
-  const overallRate=rate(s.totals);
-  const totalCame=came(s.totals),totalAbsent=didNotCome(s.totals),totalKnown=marked(s.totals);
-  const unknown=Number(s.totals?.unmarked)||0;
-  const coverage=(totalKnown+unknown)>0?totalKnown/(totalKnown+unknown):null;
-  const period=(start||end)?`${start?fmtDate(start):'Басынан'} — ${end?fmtDate(end):'Соңына дейін'}`:'Барлық күндер';
-  const overview=[
-    ['КӨРСЕТКІШ','МӘЛІМЕТ'],
-    [c('Топ', 'key'),s.group || 'Топ көрсетілмеген'],
-    [c('Староста','key'),s.leader || 'Староста көрсетілмеген'],
-    [c('Есеп кезеңі','key'),period],
-    [c('Студент саны','key'),c(students.length,'number')],
-    [c('Белгіленген күн саны','key'),c(days.length,'number')],
-    [c('КЕЛДІ','key'),c(totalCame,'number')],
-    [c('КЕЛМЕДІ','key'),c(totalAbsent,'number')],
-    [c('БЕЛГІ ЖОҚ','key'),c(unknown,'number')],
-    [c('Белгі қойылғаны','key'),c(totalKnown,'number','B7+B8')],
-    [c('ҚАТЫСУ ПАЙЫЗЫ','key'),percentage(overallRate,'IF(B10=0,0,B7/B10)')],
-    [c('Белгілердің толтырылуы','key'),percentage(coverage,'IF((B10+B9)=0,0,B10/(B10+B9))')],
-    [c('Пайыз формуласы','key'),'КЕЛДІ / (КЕЛДІ + КЕЛМЕДІ) × 100'],
-    [c('Кешіккен','key'),'КЕЛДІ деп есептеледі, себебі қатысқан'],
-    [c('Себепті келмеген','key'),'КЕЛМЕДІ деп есептеледі, түсіндірмесі Толық журналда'],
-    [c('Белгі жоқ','key'),'Қатысу пайызына қосылмайды, бөлек есептеледі'],
-    [c('Мәлімет көзі','key'),'Smart Starosta: осы топтың сақталған қатысу белгілері']
-  ];
-  const people=[['№','СТУДЕНТ','КЕЛДІ','КЕЛМЕДІ','БЕЛГІ ЖОҚ','БЕЛГІ ҚОЙЫЛҒАН','ҚАТЫСУ %']];
-  students.forEach((st,i)=>{
-    const yes=came(st),no=didNotCome(st),known=marked(st),r=rate(st),row=i+2;
-    people.push([i+1,st.name||`${i+1} студент`,c(yes,'number'),c(no,'number'),c(Number(st.unmarked)||0,'number'),c(known,'number',`C${row}+D${row}`),percentage(r,`IF(F${row}=0,0,C${row}/F${row})`)]);
-  });
-  const byDay=[['КҮНІ','КЕЛДІ','КЕЛМЕДІ','БЕЛГІ ЖОҚ','БЕЛГІ ҚОЙЫЛҒАН','ҚАТЫСУ %']];
-  (s.days||[]).forEach((day,i)=>{const yes=came(day),no=didNotCome(day),row=i+2;
-    byDay.push([fmtDate(day.date),c(yes,'number'),c(no,'number'),c(Number(day.unmarked)||0,'number'),c(marked(day),'number',`B${row}+C${row}`),percentage(rate(day),`IF(E${row}=0,0,B${row}/E${row})`)]);
-  });
-  const selected=days.slice(0,16381); // Excel max 16384 columns: A,B + dates + %
-  const matrix=[['№','СТУДЕНТ',...selected.map(fmtDate),'ҚАТЫСУ %']];
-  students.forEach((st,i)=>{
-    const values=selected.map(date=>{
-      const result=attendance(diary.attendance?.[date]?.[st.id]);
-      return c(result,result==='КЕЛДІ'?'came':result==='КЕЛМЕДІ'?'absent':'unknown');
-    });
-    const rateValue=rate(st), row=i+2;
-    const first='C',last=col(selected.length+1);
-    const formula=selected.length?`IF((COUNTIF(${first}${row}:${last}${row},"КЕЛДІ")+COUNTIF(${first}${row}:${last}${row},"КЕЛМЕДІ"))=0,0,COUNTIF(${first}${row}:${last}${row},"КЕЛДІ")/(COUNTIF(${first}${row}:${last}${row},"КЕЛДІ")+COUNTIF(${first}${row}:${last}${row},"КЕЛМЕДІ")))`:undefined;
-    matrix.push([i+1,st.name||`${i+1} студент`,...values,percentage(rateValue,formula)]);
-  });
-  const log=[['КҮНІ','№','СТУДЕНТ','КЕЛДІ МЕ?','НАҚТЫ БЕЛГІ / ТҮСІНДІРМЕ','КЕЛГЕН УАҚЫТЫ']];
-  const lateLog=[['КҮНІ','СТУДЕНТ','КЕЛГЕН УАҚЫТЫ','БЕЛГІСІ']];
-  selected.forEach(date=>students.forEach((st,i)=>{
-    const original=diary.attendance?.[date]?.[st.id];
-    const result=attendance(original);
-    const time=original==='late' ? String(diary.lateTimes?.[date]?.[st.id]||'') : '';
-    log.push([fmtDate(date),i+1,st.name||`${i+1} студент`,c(result,result==='КЕЛДІ'?'came':result==='КЕЛМЕДІ'?'absent':'unknown'),note(original),time]);
-    if(original==='late')lateLog.push([fmtDate(date),st.name||`${i+1} студент`,time,'Кешікті']);
-  }));
-  return workbook([
-    {name:'Жалпы есеп',rows:overview,widths:[36,44]},
-    {name:'Студенттер',rows:people,widths:[9,37,16,18,19,23,18],filter:true},
-    {name:'Күндер',rows:byDay,widths:[17,17,18,19,23,18],filter:true},
-    {name:'Қатысу кестесі',rows:matrix,widths:[9,37,...selected.map(()=>20),18],filter:selected.length>0,freezeTwo:true},
-    {name:'Толық журнал',rows:log,widths:[20,9,34,20,30,21],filter:true},
-    {name:'Кешігулер',rows:lateLog,widths:[20,35,22,19],filter:true}
-  ]);
+  return workbook(JSON.parse(window.pyGroup(JSON.stringify(item.data),start||'',end||'')));
 }
 export function downloadGroupWorkbook(item,start,end){
   const blob=createGroupWorkbook(item,start,end);
@@ -170,32 +96,7 @@ export function downloadGroupWorkbook(item,start,end){
 
 /** Original diary's single-day export: real .xlsx with a wide, text-formatted date column. */
 export function createDailyWorkbook(diary, date, lang='kk') {
-  const people=Array.isArray(diary?.students)?diary.students:[];
-  const att=diary?.attendance?.[date]||{};
-  const fmt=fmtDate(date);
-  const locale={
-    kk:['Күні','Топ','Студент','Қатысу','Келген уақыты','Нақты белгі','Қатысты','Кешікті','Келмеді','Себепті келмеді','Белгі жоқ'],
-    ru:['Дата','Группа','Студент','Посещение','Время прихода','Статус','Пришёл','Опоздал','Отсутствовал','Уважительная причина','Нет отметки'],
-    en:['Date','Group','Student','Attendance','Arrival time','Detailed status','Present','Late','Absent','Excused','Unmarked']
-  }[lang]||null;
-  const h=locale||['Күні','Топ','Студент','Қатысу','Келген уақыты','Нақты белгі','Қатысты','Кешікті','Келмеді','Себепті келмеді','Белгі жоқ'];
-  const rows=[[...h.slice(0,6)]];
-  const totals={came:0,absent:0,unknown:0};
-  people.forEach((p,i)=>{
-    const code=att[p.id];
-    const isCame=code==='present'||code==='late', isAbsent=code==='absent'||code==='excused';
-    const index=code==='present'?6:code==='late'?7:code==='absent'?8:code==='excused'?9:10;
-    if(isCame)totals.came++;else if(isAbsent)totals.absent++;else totals.unknown++;
-    const label=isCame?h[6]:isAbsent?h[8]:h[10];
-    const time=code==='late'?String(diary?.lateTimes?.[date]?.[p.id]||''):'';
-    rows.push([fmt,String(diary.group||''),String(p.name||`${i+1} студент`),c(label,isCame?'came':isAbsent?'absent':'unknown'),time,h[index]]);
-  });
-  const markedCount=totals.came+totals.absent;
-  const stats=[[h[0],fmt],[h[1],String(diary.group||'')],['КЕЛДІ / PRESENT',totals.came],['КЕЛМЕДІ / ABSENT',totals.absent],['БЕЛГІ ЖОҚ / UNMARKED',totals.unknown],['ҚАТЫСУ / RATE',markedCount ? percentage(totals.came/markedCount) : '—']];
-  return workbook([
-    {name:'Күндік журнал',rows,widths:[22,23,38,21,22,31],filter:true},
-    {name:'Қорытынды',rows:stats,widths:[30,31]}
-  ]);
+  return workbook(JSON.parse(window.pyDaily(JSON.stringify(diary),date,lang)));
 }
 export function downloadDailyWorkbook(diary, date, lang='kk') {
   const blob=createDailyWorkbook(diary,date,lang);

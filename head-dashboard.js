@@ -4,25 +4,11 @@
  * Only an owner of the Firebase project can assign staffRoles & members.
  */
 import { collection, getDocs, getDoc, doc } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js';
-import { downloadGroupWorkbook } from './report-excel.js?v=9.4';
+import { downloadGroupWorkbook } from './report-excel.js?v=10';
 
-const statuses = [
-  ['present', 'Қатысты'],
-  ['late', 'Кешікті'],
-  ['excused', 'Себепті'],
-  ['absent', 'Келмеді']
-];
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, symbol => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[symbol]));
-const num = count => new Intl.NumberFormat('kk-KZ').format(count);
-const fmtDate = date => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-  const [year, month, day] = date.split('-');
-  return `${day}.${month}.${year}`;
-};
-
-const summarize=(data,start,end)=>JSON.parse(window.pySummary(JSON.stringify(data||{}),start,end));
 export async function mountHeadDashboard({ db, user, role, element, setStatus, onAiSummary }) {
   let removed = false;
   let reports = [];
@@ -68,39 +54,15 @@ export async function mountHeadDashboard({ db, user, role, element, setStatus, o
   function range() { return [fromEl.value, toEl.value]; }
   function calculated() {
     const [start, end] = range();
-    const q = searchEl.value.trim().toLocaleLowerCase('kk-KZ');
-    return reports.map(report => ({ ...report, summary: summarize(report.data, start, end) }))
-      .filter(report => !q || `${report.summary.group} ${report.summary.leader} ${report.memberLabel}`
-        .toLocaleLowerCase('kk-KZ').includes(q));
+    return JSON.parse(window.pyFilter(JSON.stringify(reports),start,end,searchEl.value));
   }
 
   function render() {
     const items = calculated();
-    const total = items.reduce((acc, item) => {
-      acc.students += item.summary.students.length;
-      acc.present += item.summary.totals.present + item.summary.totals.late;
-      acc.marked += item.summary.marked;
-      acc.absent += item.summary.totals.absent + item.summary.totals.excused;
-      acc.unmarked += item.summary.totals.unmarked;
-      return acc;
-    }, { students: 0, present: 0, marked: 0, absent: 0, unmarked: 0 });
-    const percent = total.marked ? (total.present / total.marked * 100).toFixed(1) + '%' : '—';
-    $('#hd-metrics').innerHTML = [
-      ['Топ саны', num(items.length)],
-      ['Студент саны', num(total.students)],
-      ['Қатысу пайызы', percent],
-      ['Келмеген белгісі', num(total.absent)]
-    ].map(([label, value]) => `<div class="hd-metric"><span>${label}</span><strong>${value}</strong></div>`).join('');
-    $('#hd-count').textContent = `${items.length} топ`;
-    $('#hd-groups').innerHTML = items.length ? items.map(({ uid, summary }) => `
-      <tr>
-        <td><strong>${escapeHTML(summary.group)}</strong><small>${escapeHTML(summary.leader)}</small></td>
-        <td>${num(summary.students.length)}</td><td>${num(summary.dates.length)}</td>
-        <td>${num(summary.totals.present + summary.totals.late)}</td>
-        <td>${num(summary.totals.absent)}</td>
-        <td><span class="hd-rate">${summary.percent === null ? '—' : summary.percent + '%'}</span></td>
-        <td><div class="hd-actions"><button type="button" class="hd-link" data-report="${escapeHTML(uid)}">Толық қарау</button><button type="button" class="hd-download" data-download="${escapeHTML(uid)}" title="Осы топтың Excel есебін жүктеу">↓ Excel</button></div></td>
-      </tr>`).join('') : '<tr><td colspan="7" class="hd-empty">Әзірше көрсетілетін есеп жоқ. Firebase-те осы бөлімге старосталарды тіркеңіз.</td></tr>';
+    const [metrics,rows] = JSON.parse(window.pyRows(JSON.stringify(items)));
+    $('#hd-metrics').innerHTML = metrics;
+    $('#hd-count').textContent = items.length + ' топ';
+    $('#hd-groups').innerHTML = rows;
     // AI receives only aggregate totals; names, UID, notes never reach the model.
     if (typeof onAiSummary === 'function') {
       // If a group is open, AI focuses on that group; otherwise the filtered department.
@@ -120,64 +82,16 @@ export async function mountHeadDashboard({ db, user, role, element, setStatus, o
   }
 
   function renderDetails(item) {
-    const s = item.summary;
     detailsEl.hidden = false;
-    detailsEl.innerHTML = `
-      <div class="hd-panel-title hd-detail-heading">
-        <div><span class="hd-eyebrow">ТОПТЫҢ ТОЛЫҚ ЕСЕБІ</span><h2>${escapeHTML(s.group)}</h2>
-          <p>Староста: ${escapeHTML(s.leader)} · ${s.students.length} студент · ${s.dates.length} күн</p></div>
-        <div class="hd-actions"><button class="hd-download" type="button" data-download="${escapeHTML(item.uid)}">↓ Осы топты Excel-ге жүктеу</button>
-          <button class="hd-secondary" type="button" id="hd-close">Жабу</button></div>
-      </div>
-      <div class="hd-detail-metrics">
-        <span>КЕЛДІ: <b>${s.totals.present+s.totals.late}</b></span>
-        <span>КЕЛМЕДІ: <b>${s.totals.absent+s.totals.excused}</b></span>
-        <span>БЕЛГІ ЖОҚ: <b>${s.totals.unmarked}</b></span>
-        <span>Қатысу: <b>${s.percent === null ? '—' : s.percent + '%'}</b></span>
-      </div>
-      <div class="hd-section-title">Студенттер бойынша қатысу <small>Студенттің күнделікті тарихын көру үшін «Қарау» бас</small></div>
-      <div class="hd-table-scroll"><table class="hd-table"><thead><tr><th>Студент</th><th>КЕЛДІ</th><th>КЕЛМЕДІ</th><th>БЕЛГІ ЖОҚ</th><th>Белгі қойылғаны</th><th>Қатысу %</th><th>Тарихы</th></tr></thead><tbody>
-      ${s.studentsStats.length ? s.studentsStats.map(student => {
-        const marked = student.present + student.late + student.excused + student.absent;
-        const percent = marked ? ((student.present + student.late) / marked * 100).toFixed(1) + '%' : '—';
-        return `<tr><td><strong>${escapeHTML(student.name)}</strong></td><td>${student.present + student.late}</td><td>${student.absent + student.excused}</td><td>${student.unmarked}</td><td>${marked}</td><td>${percent}</td><td><button type="button" class="hd-link" data-student="${escapeHTML(student.id)}">Қарау</button></td></tr>`;
-      }).join('') : '<tr><td colspan="7" class="hd-empty">Студент қосылмаған</td></tr>'}
-      </tbody></table></div>
-      <section id="hd-student-history" class="hd-subpanel" aria-live="polite"></section>
-      <div class="hd-section-title">Күндер бойынша қатысу <small>Күнді ашып, сол күнгі барлық студенттің белгісін көр</small></div>
-      <div class="hd-table-scroll"><table class="hd-table"><thead><tr><th>Күні</th><th>КЕЛДІ</th><th>КЕЛМЕДІ</th><th>БЕЛГІ ЖОҚ</th><th>Қатысу %</th><th>Толығырақ</th></tr></thead><tbody>
-      ${s.days.length ? s.days.slice().reverse().map(day => `<tr><td>${fmtDate(day.date)}</td><td>${day.present + day.late}</td><td>${day.absent + day.excused}</td><td>${day.unmarked}</td><td>${day.present+day.late+day.absent+day.excused ? ((day.present+day.late)/(day.present+day.late+day.absent+day.excused)*100).toFixed(1)+'%' : '—'}</td><td><button class="hd-link" data-day="${day.date}" type="button">Қарау</button></td></tr>`).join('') : '<tr><td colspan="6" class="hd-empty">Таңдалған мерзімде қатысу белгісі жоқ</td></tr>'}
-      </tbody></table></div>
-      <section id="hd-day-history" class="hd-subpanel" aria-live="polite"></section>`;
+    detailsEl.innerHTML = window.pyDetails(JSON.stringify(item));
     renderStudentHistory(item);
     renderDayHistory(item);
   }
-  function statusLabel(code, date, studentId, data) {
-    if(code === 'late') {
-      const time = data?.lateTimes?.[date]?.[studentId];
-      return 'КЕЛДІ (кешікті' + (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || '')) ? ', ' + time : '') + ')';
-    }
-    return ({present:'КЕЛДІ', excused:'КЕЛМЕДІ (себепті)', absent:'КЕЛМЕДІ'})[code] || 'БЕЛГІ ЖОҚ';
-  }
   function renderStudentHistory(item) {
-    const panel=detailsEl.querySelector('#hd-student-history');
-    if (!panel) return;
-    const student=item.summary.studentsStats.find(s=>s.id===selectedStudentId);
-    if (!student) { panel.innerHTML=''; return; }
-    panel.innerHTML=`<div class="hd-subpanel-header"><h3>${escapeHTML(student.name)} — қатысу тарихы</h3><button class="hd-secondary" data-close-student type="button">Жабу</button></div>
-      <div class="hd-table-scroll"><table class="hd-table"><thead><tr><th>Күні</th><th>Белгісі</th></tr></thead><tbody>${item.summary.dates.length
-        ? item.summary.dates.slice().reverse().map(date=>`<tr><td>${fmtDate(date)}</td><td>${escapeHTML(statusLabel(item.data.attendance?.[date]?.[student.id],date,student.id,item.data))}</td></tr>`).join('')
-        : '<tr><td colspan="2" class="hd-empty">Бұл кезеңде қатысу жазбасы жоқ</td></tr>'}</tbody></table></div>`;
+    $('#hd-student-history').innerHTML = window.pyHistory(JSON.stringify(item),'student',selectedStudentId);
   }
   function renderDayHistory(item) {
-    const panel=detailsEl.querySelector('#hd-day-history');
-    if (!panel) return;
-    if (!selectedDate || !item.summary.dates.includes(selectedDate)) { panel.innerHTML=''; return; }
-    const entries=item.data.attendance?.[selectedDate] || {};
-    panel.innerHTML=`<div class="hd-subpanel-header"><h3>${fmtDate(selectedDate)} — барлық студенттің белгісі</h3><button class="hd-secondary" data-close-day type="button">Жабу</button></div>
-      <div class="hd-table-scroll"><table class="hd-table"><thead><tr><th>Студент</th><th>Белгісі</th></tr></thead><tbody>${item.summary.studentsStats.length
-        ? item.summary.studentsStats.map(student=>`<tr><td>${escapeHTML(student.name)}</td><td>${escapeHTML(statusLabel(entries[student.id],selectedDate,student.id,item.data))}</td></tr>`).join('')
-        : '<tr><td colspan="2" class="hd-empty">Студент қосылмаған</td></tr>'}</tbody></table></div>`;
+    $('#hd-day-history').innerHTML = window.pyHistory(JSON.stringify(item),'day',selectedDate);
   }
   function startExport(uid) {
     if (fromEl.value && toEl.value && fromEl.value > toEl.value) {
