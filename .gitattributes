@@ -1,3 +1,5 @@
+# Include Python source files, including the browser entry point, in Linguist.
+*.py linguist-language=Python linguist-detectable=true
 # build.py embeds the browser assets in the published page.
 index.html linguist-generated=true
 # Precompiled React/Tailwind distribution inherited from the original release.
