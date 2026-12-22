@@ -18,17 +18,20 @@ Windows жүйесінде Python 3.10+ орнатылған болса, Start-K
 
 Бұрынғы mykundelik жобасы, users, reports, staffRoles, departments жолдары және Firestore ережелері сақталды.
 Email/Password әдісі мен Firestore қосулы болуы керек. Бөлім рөлдерін жоба иесі тағайындайды.
-Жеке кілттер қажет емес. ЖИ үшін README-ОРНАТУ.txt нұсқаулығын қараңыз.
+Firebase SDK және браузерге қажет кітапханалар `web/` қалтасында. Бет үлгісі мен дизайн `assets/` ішінде.
+
+Gemini үшін mykundelik жобасында [Firebase AI Logic](https://firebase.google.com/docs/ai-logic/get-started?platform=web) пен [App Check](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider) баптаңыз.
+reCAPTCHA Enterprise домендеріне `dzondzon771-rgb.github.io` қосыңыз. Жария сайт кілтін «AI талдау» → «Баптау» арқылы енгізіңіз немесе `web/ai-assistant.js` файлындағы PUBLIC_APP_CHECK_SITE_KEY өрісіне жазыңыз.
+Құпия кілттерді репозиторийге қоспаңыз. Gemini топ атауы мен жинақталған статистиканы алады.
 
 ## Бастапқы код және жариялау
 
 Репозиторийдің негізгі тармағы — `python`. Жергілікті сервер бетті Python арқылы жадта құрастырады.
-Дайын index.html файлы бұл тармаққа кірмейді. Оны жеке алу үшін `python build.py` орындаңыз.
+Сайтты жинау үшін `python build.py` орындаңыз. Дайын бет пен оған қажетті файлдар `dist/` қалтасына жазылады.
 `python -m unittest` журналды, есептерді және бетке қажет файлдарды тексереді.
-Жарияланған нұсқамен салыстыру үшін `git fetch origin main` және `python verify_release.py` орындаңыз.
+Жарияланған нұсқамен салыстыру үшін `git fetch origin main` және `python build.py --verify` орындаңыз.
 
 [Ашық сайт](https://dzondzon771-rgb.github.io/my-kundelik/) GitHub Pages арқылы `main` тармағынан жұмыс істейді.
 `python` тармағындағы өзгерістер автоматты түрде жарияланбайды.
-Жариялау үшін таза `main` тармағында `git merge origin/python`, `python build.py`, `python -m unittest` орындаңыз.
-Тексергеннен кейін `git add -f index.html` арқылы дайын бетті қосып, коммит жасап, `main` тармағын GitHub-қа жіберіңіз.
+Жариялау үшін `dist/` ішіндегі файлдарды `main` тармағының түбіріне көшіріп, тексергеннен кейін коммит жасап, GitHub-қа жіберіңіз.
 React интерфейсі, Tailwind стильдері және Brython кітапханалары бастапқы дизайн мен браузердегі Python ортасын сақтайды.

@@ -1,8 +1,7 @@
 import unittest
 import dashboard
 import workbooks
-from build import render
-from app import ROOT, PUBLIC
+from build import render, PUBLIC, content
 from diary import new_group
 from journal import normalize, transition
 
@@ -70,4 +69,4 @@ class BrowserLogicTests(unittest.TestCase):
         self.assertIn('id="cloud-auth-form"', html)
         self.assertNotIn('{{translations}}', html)
         for asset in PUBLIC - {'index.html'}:
-            self.assertTrue((ROOT / asset).is_file(), asset)
+            self.assertTrue(content(asset), asset)

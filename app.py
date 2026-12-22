@@ -5,12 +5,7 @@ from urllib.parse import urlsplit
 import mimetypes
 import sys
 import webbrowser
-from build import render
-
-ROOT = Path(__file__).resolve().parent
-PUBLIC = set("""index.html manifest.json icon-192.png icon-512.png sw.js
-brython.js brython_stdlib.js client.py diary.py journal.py workbooks.py dashboard.py firebase.js
-head-dashboard.css head-dashboard.js ai-assistant.css ai-assistant.js report-excel.js""".split())
+from build import PUBLIC, content
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -19,7 +14,7 @@ class Handler(BaseHTTPRequestHandler):
         if name not in PUBLIC:
             self.send_error(404)
             return
-        body = render().encode('utf-8') if name == 'index.html' else (ROOT / name).read_bytes()
+        body = content(name)
         mime = {'.py': 'text/plain', '.js': 'text/javascript'}.get(
             Path(name).suffix, mimetypes.guess_type(name)[0])
         self.send_response(200)
