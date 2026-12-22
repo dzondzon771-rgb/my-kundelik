@@ -13,6 +13,12 @@ class DiaryTests(unittest.TestCase):
         self.assertNotIn('secret', str(report(self.data)))
         self.assertNotIn('students', aggregate(self.data))
 
+    def test_optional_time(self):
+        self.data['lateTimes'] = {'2026-12-22': {}}
+        self.assertNotIn('lateTimes', report(self.data))
+        self.data['lateTimes']['2026-12-22']['s0'] = '08:35'
+        self.assertIn('lateTimes', report(self.data))
+
     def test_range(self):
         self.assertEqual(summarize(self.data)['percent'], 50)
         self.assertEqual(summarize(self.data)['totals']['unmarked'], 1)

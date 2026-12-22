@@ -29,6 +29,10 @@ def report(data):
                           for s in data.get('students') or []]
     for key in ('attendance', 'lateTimes'):
         result[key] = data[key] if isinstance(data.get(key), dict) else {}
+    # Earlier Firestore rules do not accept the optional arrival field.
+    # Do not send empty maps created by marking a student on time.
+    if not any(isinstance(day, dict) and any(day.values()) for day in result['lateTimes'].values()):
+        del result['lateTimes']
     return result
 
 
