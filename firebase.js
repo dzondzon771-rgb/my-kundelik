@@ -51,6 +51,18 @@ function friendlyError(error) {
 let stop, cleanup;
 const privateDoc = uid => doc(db,'users',uid,'private','diary');
 const reportDoc = uid => doc(db,'reports',uid);
+// Older report rules allow only four fields. Keep all arrival times in the
+// private diary even when those rules reject the extra report field.
+async function compatibleReport(raw, write) {
+  const data=JSON.parse(raw);
+  try { await write(data); }
+  catch(error) {
+    if(error.code!=='permission-denied' || !('lateTimes' in data)) throw error;
+    const {lateTimes,...legacy}=data;
+    await write(legacy);
+    return 'legacy';
+  }
+}
 const actions = {
   async init(){
     await auth.authStateReady();
@@ -66,10 +78,12 @@ const actions = {
   reset: email => sendPasswordResetEmail(auth,email),
   async read(uid){return (await getDoc(privateDoc(uid))).data()?.data},
   async save(uid,raw,projection){
-    const batch=writeBatch(db);
-    batch.set(privateDoc(uid),{data:JSON.parse(raw),updatedAt:serverTimestamp()});
-    batch.set(reportDoc(uid),{data:JSON.parse(projection),updatedAt:serverTimestamp()});
-    await batch.commit();
+    return compatibleReport(projection,data=>{
+      const batch=writeBatch(db);
+      batch.set(privateDoc(uid),{data:JSON.parse(raw),updatedAt:serverTimestamp()});
+      batch.set(reportDoc(uid),{data,updatedAt:serverTimestamp()});
+      return batch.commit();
+    });
   },
   async head(role){
     aiAssistant.enableHead();
@@ -89,10 +103,10 @@ window.sdk = {
     catch(e){return JSON.stringify({error:friendlyError(e)})}
   },
   ensureReport(uid,raw){
-    runTransaction(db,async tx=>{
+    compatibleReport(raw,data=>runTransaction(db,async tx=>{
       const ref=reportDoc(uid);
-      if(!(await tx.get(ref)).exists())tx.set(ref,{data:JSON.parse(raw),updatedAt:serverTimestamp()});
-    }).catch(()=>{});
+      if(!(await tx.get(ref)).exists())tx.set(ref,{data,updatedAt:serverTimestamp()});
+    })).catch(()=>{});
   },
   mount(uid,storageKey,online){
     window.SmartStarostaCloud={storageKey,queueSave:value=>window.pyQueue(JSON.stringify(value))};

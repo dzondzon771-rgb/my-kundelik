@@ -80,11 +80,14 @@ async def flush():
     saving = True
     snapshot = pending
     try:
-        await call('save', uid, json.dumps(snapshot), json.dumps(report(snapshot)))
+        result = await call('save', uid, json.dumps(snapshot), json.dumps(report(snapshot)))
         synced = snapshot
         if pending == snapshot:
             pending = None
             storage.removeItem(flag)
+            if result == 'legacy' and snapshot.get('lateTimes'):
+                status('Сақталды · кешігу уақыты тек жеке күнделікте', 'ok')
+                return
             status('Онлайн сақталған', 'ok')
     except Exception as exc:
         status('Сақтау қатесі: ' + str(exc), 'error')
@@ -261,3 +264,4 @@ doc['cloud-copy-uid'].bind('click', lambda e: aio.run(copy_uid()))
 for button in ('cloud-logout', 'cloud-setup-logout'):
     doc[button].bind('click', lambda e: aio.run(logout()))
 aio.run(initialize())
+
