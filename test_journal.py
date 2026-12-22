@@ -1,7 +1,8 @@
 import unittest
 import dashboard
 import workbooks
-from build import render, ROOT
+from build import render
+from app import ROOT, PUBLIC
 from diary import new_group
 from journal import normalize, transition
 
@@ -64,4 +65,9 @@ class BrowserLogicTests(unittest.TestCase):
         self.assertIn('09:11', dashboard.history(items[0], 'day', self.date))
 
     def test_published_page(self):
-        self.assertEqual(render(), (ROOT / 'index.html').read_text(encoding='utf8'))
+        html = render()
+        self.assertIn('src="./client.py"', html)
+        self.assertIn('id="cloud-auth-form"', html)
+        self.assertNotIn('{{translations}}', html)
+        for asset in PUBLIC - {'index.html'}:
+            self.assertTrue((ROOT / asset).is_file(), asset)

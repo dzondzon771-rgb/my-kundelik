@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 import mimetypes
 import sys
 import webbrowser
+from build import render
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = set("""index.html manifest.json icon-192.png icon-512.png sw.js
@@ -18,7 +19,7 @@ class Handler(BaseHTTPRequestHandler):
         if name not in PUBLIC:
             self.send_error(404)
             return
-        body = (ROOT / name).read_bytes()
+        body = render().encode('utf-8') if name == 'index.html' else (ROOT / name).read_bytes()
         mime = {'.py': 'text/plain', '.js': 'text/javascript'}.get(
             Path(name).suffix, mimetypes.guess_type(name)[0])
         self.send_response(200)
