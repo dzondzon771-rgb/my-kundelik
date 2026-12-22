@@ -48,7 +48,7 @@ def change_mode(event):
     doc['cloud-auth-title'].textContent = 'Аккаунт ашу' if register else 'Күнделікке кіру'
     doc['cloud-auth-subtitle'].textContent = ('Өз күнделігіңе жеке аккаунт құр.' if register else
                                               'Өз мәліметтеріңді телефоннан да, компьютерден де аш.')
-    submit.textContent = 'Тіркелу' if register else 'Кіру'
+    submit.textContent = 'Тіркелу' if register else 'Жүйеге Кіру'
     toggle.textContent = 'Аккаунтың бар ма? Кіру' if register else 'Аккаунтың жоқ па? Тіркелу'
     doc['cloud-confirm-field'].hidden = not register
     forgot.hidden = register
