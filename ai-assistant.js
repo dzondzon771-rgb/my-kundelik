@@ -21,24 +21,7 @@ const elm = (tag, css, text) => {const x=document.createElement(tag); if(css)x.c
 function validDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date);}
 function label(group){return String(group||'Топ').slice(0,45).replace(/[\u0000-\u001f]/g,'').trim();}
 function percent(stats){const n=stats.came+stats.missed;return n?+(100*stats.came/n).toFixed(1):null;}
-function aggregateDiary(source){
- const diary=source&&typeof source==='object'?source:{};
- const students=Array.isArray(diary.students)?diary.students:[];
- const attendance=diary.attendance&&typeof diary.attendance==='object'?diary.attendance:{};
- const dates=Object.keys(attendance).filter(d=>validDate(d) && Object.values(attendance[d]||{}).some(v=>KNOWN.has(v))).sort().slice(-28);
- const totals={came:0,missed:0,late:0,excused:0,unmarked:0};
- const daily=dates.map(date=>{
-  const tally={date,came:0,missed:0,late:0,excused:0,unmarked:0};
-  for(const student of students){const id=String(student?.id??''),st=attendance[date]?.[id];
-   if(st==='present')tally.came++;else if(st==='late'){tally.came++;tally.late++;}
-   else if(st==='absent')tally.missed++;else if(st==='excused'){tally.missed++;tally.excused++;}
-   else tally.unmarked++;
-  }
-  for(const key of Object.keys(totals))totals[key]+=tally[key];
-  return {...tally,percentage:percent(tally)};
- });
- return {group:label(diary.group),studentCount:students.length,recordedDays:dates.length,counts:totals,attendancePercent:percent(totals),daily};
-}
+const aggregateDiary=data=>JSON.parse(window.pyAggregate(JSON.stringify(data||{})));
 function summarizeHead(items){
  const arr=Array.isArray(items)?items:[];
  return arr.slice(0,40).map(item=>{
@@ -152,3 +135,4 @@ Use ONLY the structured aggregate figures given below, and do not invent events,
  document.addEventListener('change',event=>{if(event.target?.matches?.('#ss-head-language,#ss-login-language,.ss-lang-inline'))render();});
  return {enableStudent(reader){requestSerial++;busy=false;mode='starosta';readDiary=reader;headItems=[];visible=false;lastAnswer='';say('','');render();},enableHead(){requestSerial++;busy=false;mode='head';headItems=[];visible=false;lastAnswer='';say('','');render();},updateHead(items){if(mode!=='head')return;headItems=summarizeHead(items);if(visible)render();},reset:resetUI};
 }
+

@@ -22,36 +22,7 @@ const fmtDate = date => {
   return `${day}.${month}.${year}`;
 };
 
-function summarize(source, start, end) {
-  const diary = source && typeof source === 'object' ? source : {};
-  const students = Array.isArray(diary.students) ? diary.students : [];
-  const attendance = diary.attendance && typeof diary.attendance === 'object' ? diary.attendance : {};
-  const dates = Object.keys(attendance).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)
-      && (!start || date >= start) && (!end || date <= end)).sort();
-  const studentsStats = students.map(student => ({
-    id: String(student.id ?? ''), name: String(student.name ?? 'Студент'),
-    present: 0, late: 0, excused: 0, absent: 0, unmarked: 0
-  }));
-  const totals = { present: 0, late: 0, excused: 0, absent: 0, unmarked: 0 };
-  const days = dates.map(date => {
-    const entries = attendance[date] && typeof attendance[date] === 'object' ? attendance[date] : {};
-    const counts = { date, present: 0, late: 0, excused: 0, absent: 0, unmarked: 0 };
-    for (const student of studentsStats) {
-      const status = entries[student.id];
-      if (statuses.some(([key]) => key === status)) { student[status]++; counts[status]++; totals[status]++; }
-      else { student.unmarked++; counts.unmarked++; totals.unmarked++; }
-    }
-    return counts;
-  });
-  const marked = totals.present + totals.late + totals.excused + totals.absent;
-  const percent = marked ? Math.round((totals.present + totals.late) / marked * 1000) / 10 : null;
-  return { students, studentsStats, dates, days, totals, marked, percent,
-    group: String(diary.group || 'Топ атауы енгізілмеген'),
-    leader: String(diary.leader || 'Староста көрсетілмеген'),
-    lessons: Array.isArray(diary.lessons) ? diary.lessons.length : 0
-  };
-}
-
+const summarize=(data,start,end)=>JSON.parse(window.pySummary(JSON.stringify(data||{}),start,end));
 export async function mountHeadDashboard({ db, user, role, element, setStatus, onAiSummary }) {
   let removed = false;
   let reports = [];
@@ -300,3 +271,4 @@ export async function mountHeadDashboard({ db, user, role, element, setStatus, o
   await load();
   return () => { removed = true; reports = []; element.innerHTML = ''; };
 }
+

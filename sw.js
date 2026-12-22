@@ -1,8 +1,8 @@
 /* Smart Starosta PWA v9 — network-first app shell so old account prompts stay gone.
  * Old cache versions are removed without clearing the user's localStorage data.
  */
-const CACHE = 'smart-starosta-v9-4-original-ui-20261127';
-const SHELL = ['./index.html', './cloud-v9.js', './head-dashboard.js', './report-excel.js', './head-dashboard.css', './ai-assistant.js', './ai-assistant.css', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'smart-starosta-python-1';
+const SHELL = ['./index.html', './firebase.js','./client.py','./diary.py','./brython.js','./brython_stdlib.js', './head-dashboard.js', './report-excel.js', './head-dashboard.css', './ai-assistant.js', './ai-assistant.css', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -17,7 +17,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  const critical = request.mode === 'navigate' || /\.(?:html|js)$/.test(url.pathname);
+  const critical = request.mode === 'navigate' || /\.(?:html|js|py)$/.test(url.pathname);
   if (critical) {
     event.respondWith((async () => {
       try {
@@ -36,3 +36,4 @@ self.addEventListener('fetch', event => {
   }
   event.respondWith(fetch(request).catch(() => caches.match(request)));
 });
+
